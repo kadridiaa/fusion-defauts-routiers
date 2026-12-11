@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import folium
@@ -45,6 +46,27 @@ def defect_map(res: dict, out: Path) -> Path:
     m.fit_bounds([[lat.min(), lon.min()], [lat.max(), lon.max()]])
     out.parent.mkdir(parents=True, exist_ok=True)
     m.save(str(out))
+    return out
+
+
+def defects_geojson(res: dict, out: Path) -> Path:
+    """Défauts prédits au format GeoJSON (WGS84), à ouvrir dans un SIG comme QGIS."""
+    route, pred = res["survey"].route, res["pred_test"]
+    pts = pred[pred.prediction != "aucun"]
+    s_idx = np.clip(pts.s_est.round().astype(int), 0, len(route) - 1)
+    features = []
+    for (_, p), i in zip(pts.iterrows(), s_idx):
+        r = route.iloc[i]
+        features.append({
+            "type": "Feature",
+            # GeoJSON impose l'ordre longitude, latitude.
+            "geometry": {"type": "Point", "coordinates": [round(float(r.lon), 6), round(float(r.lat), 6)]},
+            "properties": {"type_defaut": str(p.prediction), "position_m": round(float(p.s_est), 1),
+                           "vu_image": bool(p.a_image), "vu_vibration": bool(p.a_vibration)},
+        })
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False),
+                   encoding="utf-8")
     return out
 
 

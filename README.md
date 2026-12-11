@@ -64,7 +64,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-python -m fusion                  # résultats + outputs/carte_defauts.html + outputs/defauts_predits_test.csv
+python -m fusion                  # résultats + outputs/carte_defauts.html + outputs/defauts_predits_test.csv + outputs/defauts.geojson (QGIS)
 pytest
 ```
 
@@ -77,7 +77,7 @@ src/fusion/
   vibration.py  Détection d'événements, descripteurs, CNN 1D (PyTorch)
   fusion.py     Objets image, appariement hongrois, modèle de fusion, évaluation
   study.py      Étude complète et comparaison des classifieurs vibratoires
-  outputs.py    Carte Folium, figures
+  outputs.py    Carte Folium, export GeoJSON, figures
 tests/          Map-matching, détection, appariement, gain de la fusion
 ```
 

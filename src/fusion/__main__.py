@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .outputs import defect_map, signal_figure
+from .outputs import defect_map, defects_geojson, signal_figure
 from .study import run
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +17,7 @@ def main():
     out = ROOT / "outputs"
     out.mkdir(exist_ok=True)
     defect_map(res, out / "carte_defauts.html")
+    defects_geojson(res, out / "defauts.geojson")
     signal_figure(res, ROOT / "docs" / "signatures.png")
     res["pred_test"].to_csv(out / "defauts_predits_test.csv", index=False)
     with pd.option_context("display.width", 200, "display.max_columns", 10):
