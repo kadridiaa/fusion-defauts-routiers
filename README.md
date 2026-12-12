@@ -35,6 +35,19 @@ Avec environ 250 événements d'apprentissage, des descripteurs physiques batten
 
 ![Carte](docs/carte.png)
 
+**Par type de défaut**, part des défauts de la zone de test trouvés et bien classés :
+
+| Type | Défauts | Image seule | Vibrations seules | Fusion |
+|---|---|---|---|---|
+| Nid-de-poule | 75 | 56 % | 64 % | 80 % |
+| Fissure | 69 | 42 % | 32 % | 58 % |
+| Affaissement | 21 | 29 % | 95 % | 100 % |
+| Plaque d'égout | 44 | 59 % | 41 % | 68 % |
+| Ralentisseur | 19 | 84 % | 100 % | 100 % |
+| Joint | 30 | 27 % | 17 % | 37 % |
+
+La fusion gagne surtout là où les deux sources se complètent (nids-de-poule, fissures). Les joints restent difficiles pour toutes les méthodes.
+
 ## Fonctionnement
 
 1. **Recalage cartographique (map-matching)** : chaque fix GPS bruité (±4 m) est projeté sur la route (KD-tree), puis lissé. On obtient l'abscisse curviligne *s* du véhicule à chaque instant. Les détections image sont recalées de la même façon, en cherchant autour de la position attendue, car une route peut repasser près d'elle-même.

@@ -152,6 +152,15 @@ def evaluate(cand: pd.DataFrame, defects: pd.DataFrame, route_len: float) -> dic
     results = pd.DataFrame({"Image seule": scores(img_only), "Vibrations seules": scores(vib_only),
                             "Fusion (LightGBM)": scores(fused)}).T
 
+    # Rappel par type : où la fusion aide, et où elle n'apporte rien.
+    test_defects = defects[defects.s >= route_len * TRAIN_SHARE]
+    truth = te.vrai_type.to_numpy()
+    by_type = pd.DataFrame({"défauts": test_defects.type.value_counts().reindex(TYPES, fill_value=0)})
+    for name, pred in [("Image seule", img_only), ("Vibrations seules", vib_only), ("Fusion", fused)]:
+        found = set(te.vrai_defect_id[(pred != "aucun") & (pred == truth)])
+        ok = test_defects.type[test_defects.defect_id.isin(found)].value_counts().reindex(TYPES, fill_value=0)
+        by_type[name] = ok / by_type["défauts"].where(by_type["défauts"] > 0)
+
     # Gravité (types concernés, vrais défauts vus par l'image) : estimation image seule vs fusion.
     sev_mask = cand.vrai_type.isin(WITH_SEVERITY)
     sev_model = lgbm().fit(X[sev_mask & cand.apprentissage], cand.vrai_gravite[sev_mask & cand.apprentissage])
@@ -163,5 +172,5 @@ def evaluate(cand: pd.DataFrame, defects: pd.DataFrame, route_len: float) -> dic
         "Fusion (tous)": accuracy_score(cand.vrai_gravite[m], sev_model.predict(X[m])),
     }
     importance = pd.Series(type_model.feature_importances_, index=FUSION_COLS).sort_values(ascending=False)
-    return {"type": results, "gravite": sev, "pred_test": te.assign(prediction=fused), "importance": importance,
+    return {"type": results, "par_type": by_type, "gravite": sev, "pred_test": te.assign(prediction=fused), "importance": importance,
             "type_model": type_model, "n_test": len(te)}

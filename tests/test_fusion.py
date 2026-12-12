@@ -43,4 +43,7 @@ def test_fusion_beats_each_source(survey):
     res = evaluate(candidate_table(survey), survey.defects, survey.route.s.iloc[-1])
     f1 = res["type"]["F1 macro (type)"]
     assert f1["Fusion (LightGBM)"] > f1["Image seule"] and f1["Fusion (LightGBM)"] > f1["Vibrations seules"]
+    by_type = res["par_type"]
+    total = (by_type["Fusion"] * by_type["défauts"]).sum() / by_type["défauts"].sum()
+    assert total == pytest.approx(res["type"].loc["Fusion (LightGBM)", "Défauts trouvés et bien classés"])
     assert res["gravite"]["Fusion (vus par les deux)"] > res["gravite"]["Image seule (vus par les deux)"]

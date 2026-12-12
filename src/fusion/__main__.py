@@ -22,6 +22,7 @@ def main():
     res["pred_test"].to_csv(out / "defauts_predits_test.csv", index=False)
     with pd.option_context("display.width", 200, "display.max_columns", 10):
         print("Type de défaut (zone de test)\n", res["type"].round(3), "\n")
+        print("Part des défauts trouvés et bien classés, par type\n", res["par_type"].round(2), "\n")
         print("Gravité :", {k: round(v, 3) for k, v in res["gravite"].items()}, "\n")
         print("Classifieurs vibratoires\n", res["vibration_models"].round(3))
     print(f"\nCarte : {out / 'carte_defauts.html'}")
