@@ -48,6 +48,18 @@ Avec environ 250 événements d'apprentissage, des descripteurs physiques batten
 
 La fusion gagne surtout là où les deux sources se complètent (nids-de-poule, fissures). Les joints restent difficiles pour toutes les méthodes.
 
+**Choix du seuil d'appariement** (`fusion.gate_sensitivity`), sur tout le trajet :
+
+| Seuil | Paires | Paires justes | Défauts vus des deux côtés et bien reliés |
+|---|---|---|---|
+| 2 m | 91 | 97 % | 37 % |
+| 5 m | 207 | 93 % | 80 % |
+| **10 m (retenu)** | 261 | 91 % | 98 % |
+| 20 m | 297 | 80 % | 99 % |
+| 40 m | 358 | 65 % | 97 % |
+
+En dessous de 10 m, l'erreur du GPS sépare un même défaut en deux candidats. Au-dessus, on relie des défauts voisins sans en retrouver davantage.
+
 ## Fonctionnement
 
 1. **Recalage cartographique (map-matching)** : chaque fix GPS bruité (±4 m) est projeté sur la route (KD-tree), puis lissé. On obtient l'abscisse curviligne *s* du véhicule à chaque instant. Les détections image sont recalées de la même façon, en cherchant autour de la position attendue, car une route peut repasser près d'elle-même.

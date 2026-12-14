@@ -7,7 +7,8 @@ import pandas as pd
 from sklearn.metrics import f1_score
 
 from . import vibration as vib
-from .fusion import CLASSES, TRAIN_SHARE, candidate_table, evaluate, feature_cols, lgbm, vibration_candidates
+from .fusion import (CLASSES, TRAIN_SHARE, candidate_table, evaluate, feature_cols, gate_sensitivity,
+                     image_objects, lgbm, vibration_candidates)
 from .geo import RouteMatcher
 from .simulate import simulate
 
@@ -40,6 +41,8 @@ def run(seed: int = 0) -> dict:
     cand = candidate_table(sv)
     res = evaluate(cand, sv.defects, sv.route.s.iloc[-1])
     res["vibration_models"] = compare_vibration_models(sv)
+    matcher = RouteMatcher(sv.route)
+    res["seuils"] = gate_sensitivity(vibration_candidates(sv, matcher), image_objects(sv, matcher))
     res["survey"] = sv
     res["candidates"] = cand
     return res

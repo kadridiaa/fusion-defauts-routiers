@@ -92,6 +92,24 @@ def match(vibc: pd.DataFrame, imgo: pd.DataFrame, gate: float = GATE_M) -> list[
     return pairs + [(i, None) for i in range(len(vibc)) if i not in vi] + [(None, j) for j in range(len(imgo)) if j not in ij]
 
 
+def gate_sensitivity(vibc: pd.DataFrame, imgo: pd.DataFrame, gates=(2, 5, 10, 20, 40)) -> pd.DataFrame:
+    """Effet du seuil de distance sur l'appariement : nombre de paires, part de paires justes, paires manquées.
+
+    Une paire est juste si les deux sources désignent le même vrai défaut. Un seuil trop petit sépare
+    un défaut en deux candidats, un seuil trop grand fusionne deux défauts voisins."""
+    v, o = vibc.vrai_defect_id.to_numpy(), imgo.vrai_defect_id.to_numpy()
+    possible = len((set(v) & set(o)) - {-1})
+    rows = []
+    for g in gates:
+        pairs = [(i, j) for i, j in match(vibc, imgo, gate=g) if i is not None and j is not None]
+        good = {int(v[i]) for i, j in pairs if v[i] >= 0 and v[i] == o[j]}
+        n_good = sum(v[i] >= 0 and v[i] == o[j] for i, j in pairs)
+        rows.append({"seuil_m": g, "paires": len(pairs),
+                     "paires_justes": n_good / len(pairs) if pairs else np.nan,
+                     "defauts_relies": len(good) / possible if possible else np.nan})
+    return pd.DataFrame(rows).set_index("seuil_m")
+
+
 # ---------- 4. Table de fusion ----------
 
 def candidate_table(sv: Survey) -> pd.DataFrame:
