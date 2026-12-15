@@ -33,6 +33,14 @@ class RouteMatcher:
             out[i] = rs[a + np.argmin((rx[a:b] - xi) ** 2 + (ry[a:b] - yi) ** 2)]
         return out
 
+    def offset_m(self, lat, lon) -> np.ndarray:
+        """Distance en mètres entre chaque position et la route.
+
+        Sert de contrôle qualité du GPS : un fix à plus de 20-30 m de la route
+        signale un multi-trajet ou une perte de signal plutôt qu'un vrai écart."""
+        x, y = latlon_to_xy(lat, lon)
+        return self.tree.query(np.c_[x, y])[0]
+
 
 def time_to_s(t_query, gps: pd.DataFrame, matcher: RouteMatcher) -> np.ndarray:
     """Position sur la route à des instants donnés, à partir du seul GPS (1 Hz, bruité).
