@@ -87,3 +87,27 @@ def signal_figure(res: dict, out: Path) -> Path:
     fig.savefig(out, dpi=120)
     plt.close(fig)
     return out
+
+
+def segment_priorities(defects, route_len: float, seg_m: float = 1000.0, weights=None):
+    """Classe les tronçons de la route par priorité d'entretien.
+
+    `defects` : une ligne par défaut détecté, avec la position `s` (m) et le `type`,
+    et éventuellement `gravite` (1–3, 1 par défaut). Le score d'un tronçon est la somme
+    poids(type) × gravité, ramenée au kilomètre. Les équipements (plaque d'égout,
+    ralentisseur, joint) ne comptent pas par défaut.
+    """
+    import pandas as pd
+
+    w = {"nid_de_poule": 3.0, "affaissement": 2.0, "fissure": 1.0} if weights is None else weights
+    n_seg = max(1, int(np.ceil(route_len / seg_m)))
+    d = defects.copy()
+    d["troncon"] = np.clip((d["s"] // seg_m).astype(int), 0, n_seg - 1)
+    grav = d["gravite"].fillna(1) if "gravite" in d else 1.0
+    d["points"] = d["type"].map(w).fillna(0.0) * grav
+    agg = d.groupby("troncon").agg(defauts=("points", lambda p: int((p > 0).sum())), score=("points", "sum"))
+    out = agg.reindex(range(n_seg), fill_value=0)
+    lengths = np.minimum(seg_m, route_len - out.index.to_numpy() * seg_m)
+    out["score_par_km"] = out["score"] / (lengths / 1000.0)
+    out.insert(0, "debut_m", out.index.to_numpy() * seg_m)
+    return out.sort_values(["score_par_km", "debut_m"], ascending=[False, True]).reset_index(drop=True)
