@@ -50,3 +50,15 @@ def time_to_s(t_query, gps: pd.DataFrame, matcher: RouteMatcher) -> np.ndarray:
     s_fix = matcher.to_s(gps.lat, gps.lon)
     s_fix = np.maximum.accumulate(pd.Series(s_fix).rolling(5, center=True, min_periods=1).median().to_numpy())
     return np.interp(t_query, gps.t.values, s_fix)
+
+
+def gps_gaps(gps: pd.DataFrame, max_dt: float = 2.0) -> pd.DataFrame:
+    """Coupures du GPS : intervalles où deux fixes successifs sont espacés de plus de `max_dt` s.
+
+    Le GPS est attendu à 1 Hz ; pendant une coupure (tunnel, perte de signal), la
+    position sur la route est interpolée et les défauts détectés y sont moins bien
+    localisés. Renvoie une ligne par coupure : début, fin et durée en secondes."""
+    t = np.sort(gps["t"].to_numpy(dtype=float))
+    dt = np.diff(t)
+    i = np.flatnonzero(dt > max_dt)
+    return pd.DataFrame({"t_debut": t[i], "t_fin": t[i + 1], "duree_s": dt[i]})
