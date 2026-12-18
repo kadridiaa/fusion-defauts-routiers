@@ -128,3 +128,22 @@ def train_cnn(X: np.ndarray, speed: np.ndarray, y: np.ndarray, n_classes: int, e
         return torch.softmax(logits, dim=1).numpy()
 
     return predict_proba
+
+
+def sampling_report(accel: pd.DataFrame, fs: float = FS, tol: float = 0.5) -> dict[str, float]:
+    """Contrôle de l'échantillonnage de l'accéléromètre avant la détection.
+
+    Les seuils (MAD) et la fenêtre du CNN supposent une fréquence fixe `fs`. On estime
+    la fréquence réelle (médiane des écarts entre échantillons) et on compte les
+    échantillons perdus : un écart de plus de (1 + tol) / fs vaut round(écart x fs) - 1
+    échantillons manquants. Renvoie la fréquence estimée, le nombre d'échantillons
+    perdus et leur part par rapport au nombre attendu."""
+    t = np.sort(accel["t"].to_numpy(dtype=float))
+    if len(t) < 2:
+        raise ValueError("au moins deux échantillons sont nécessaires")
+    dt = np.diff(t)
+    fs_est = 1.0 / float(np.median(dt))
+    big = dt > (1 + tol) / fs
+    lost = int(np.sum(np.round(dt[big] * fs) - 1))
+    expected = int(round((t[-1] - t[0]) * fs)) + 1
+    return {"fs_estimee": fs_est, "echantillons_perdus": lost, "part_perdue": lost / expected}
