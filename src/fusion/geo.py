@@ -62,3 +62,24 @@ def gps_gaps(gps: pd.DataFrame, max_dt: float = 2.0) -> pd.DataFrame:
     dt = np.diff(t)
     i = np.flatnonzero(dt > max_dt)
     return pd.DataFrame({"t_debut": t[i], "t_fin": t[i + 1], "duree_s": dt[i]})
+
+
+def gps_jumps(gps: pd.DataFrame, max_speed_kmh: float = 150.0) -> pd.DataFrame:
+    """Sauts du GPS : fixes qui impliquent une vitesse impossible pour le véhicule
+    depuis le fix précédent (plus de `max_speed_kmh`).
+
+    Un saut (multi-trajet en ville, réacquisition après un tunnel) déplace d'un coup
+    la position de plusieurs dizaines de mètres et fausserait la localisation des
+    défauts si on le gardait. Renvoie, pour chaque saut, l'instant, la distance
+    parcourue depuis le fix précédent (m) et la vitesse implicite (km/h)."""
+    if max_speed_kmh <= 0:
+        raise ValueError("max_speed_kmh doit être positif")
+    g = gps.sort_values("t")
+    t = g["t"].to_numpy(dtype=float)
+    x, y = latlon_to_xy(g["lat"].to_numpy(), g["lon"].to_numpy())
+    dist = np.hypot(np.diff(x), np.diff(y))
+    dt = np.diff(t)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        speed = np.where(dt > 0, dist / dt * 3.6, np.inf)
+    i = np.flatnonzero(speed > max_speed_kmh)
+    return pd.DataFrame({"t": t[i + 1], "distance_m": dist[i], "vitesse_kmh": speed[i]})
