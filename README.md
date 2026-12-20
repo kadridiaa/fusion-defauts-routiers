@@ -98,7 +98,7 @@ pytest
 ```
 src/fusion/
   simulate.py   Route, défauts, accéléromètre 100 Hz, GPS 1 Hz, détections image
-  geo.py        Map-matching (KD-tree), position du véhicule dans le temps, contrôles GPS (coupures, sauts, arrêts)
+  geo.py        Map-matching (KD-tree), position du véhicule dans le temps, contrôles GPS (coupures, sauts, arrêts) et retrait des vibrations mesurées à l'arrêt
   vibration.py  Détection d'événements, descripteurs, CNN 1D (PyTorch)
   fusion.py     Objets image, appariement hongrois, modèle de fusion, évaluation
   study.py      Étude complète et comparaison des classifieurs vibratoires

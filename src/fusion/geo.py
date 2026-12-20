@@ -109,3 +109,20 @@ def gps_stops(gps: pd.DataFrame, max_speed_kmh: float = 3.0, min_duration_s: flo
         if t[b] - t[a] >= min_duration_s:
             rows.append((t[a], t[b], t[b] - t[a], lat[a:b + 1].mean(), lon[a:b + 1].mean()))
     return pd.DataFrame(rows, columns=cols)
+
+
+def drop_events_during_stops(events: pd.DataFrame, stops: pd.DataFrame, margin_s: float = 1.0) -> pd.DataFrame:
+    """Retire les événements vibratoires détectés pendant un arrêt du véhicule.
+
+    `stops` vient de `gps_stops`. On élargit chaque arrêt de `margin_s` secondes de chaque
+    côté, car le freinage et le redémarrage secouent aussi l'accéléromètre sans que la
+    chaussée y soit pour quelque chose. Les événements sont identifiés par leur instant `t`."""
+    if margin_s < 0:
+        raise ValueError("margin_s doit être positif ou nul")
+    if events.empty or stops.empty:
+        return events.copy()
+    t = events["t"].to_numpy(dtype=float)
+    start = stops["t_debut"].to_numpy(dtype=float) - margin_s
+    end = stops["t_fin"].to_numpy(dtype=float) + margin_s
+    inside = ((t[:, None] >= start[None, :]) & (t[:, None] <= end[None, :])).any(axis=1)
+    return events.loc[~inside].copy()
