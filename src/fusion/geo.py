@@ -83,3 +83,29 @@ def gps_jumps(gps: pd.DataFrame, max_speed_kmh: float = 150.0) -> pd.DataFrame:
         speed = np.where(dt > 0, dist / dt * 3.6, np.inf)
     i = np.flatnonzero(speed > max_speed_kmh)
     return pd.DataFrame({"t": t[i + 1], "distance_m": dist[i], "vitesse_kmh": speed[i]})
+
+
+def gps_stops(gps: pd.DataFrame, max_speed_kmh: float = 3.0, min_duration_s: float = 5.0) -> pd.DataFrame:
+    """Arrêts du véhicule (feu rouge, bouchon) : périodes d'au moins `min_duration_s` s
+    où la vitesse entre fixes successifs reste sous `max_speed_kmh`.
+
+    À l'arrêt, l'accéléromètre ne mesure plus la chaussée mais le moteur et les
+    portières : les événements vibratoires détectés pendant ces périodes sont à
+    écarter. Renvoie une ligne par arrêt : début, fin, durée (s) et position moyenne."""
+    if max_speed_kmh <= 0 or min_duration_s <= 0:
+        raise ValueError("max_speed_kmh et min_duration_s doivent être positifs")
+    g = gps.sort_values("t")
+    t = g["t"].to_numpy(dtype=float)
+    lat, lon = g["lat"].to_numpy(), g["lon"].to_numpy()
+    cols = ["t_debut", "t_fin", "duree_s", "lat", "lon"]
+    if len(t) < 2:
+        return pd.DataFrame(columns=cols)
+    x, y = latlon_to_xy(lat, lon)
+    speed = np.hypot(np.diff(x), np.diff(y)) / np.maximum(np.diff(t), 1e-9) * 3.6
+    slow = np.r_[False, speed < max_speed_kmh, False]
+    edges = np.flatnonzero(np.diff(slow.astype(int)))
+    rows = []
+    for a, b in zip(edges[::2], edges[1::2]):  # intervalles lents [a, b] entre fixes a et b
+        if t[b] - t[a] >= min_duration_s:
+            rows.append((t[a], t[b], t[b] - t[a], lat[a:b + 1].mean(), lon[a:b + 1].mean()))
+    return pd.DataFrame(rows, columns=cols)
