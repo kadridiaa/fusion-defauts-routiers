@@ -111,3 +111,26 @@ def segment_priorities(defects, route_len: float, seg_m: float = 1000.0, weights
     out["score_par_km"] = out["score"] / (lengths / 1000.0)
     out.insert(0, "debut_m", out.index.to_numpy() * seg_m)
     return out.sort_values(["score_par_km", "debut_m"], ascending=[False, True]).reset_index(drop=True)
+
+
+def merge_repeated_detections(defects, radius_m: float = 5.0):
+    """Regroupe les détections d'un même défaut vu plusieurs fois (passages répétés sur la
+    même route, ou deux alertes rapprochées). Deux détections du même `type` sont réunies
+    si elles se suivent à moins de `radius_m` mètres le long de la route (abscisse `s`).
+    Chaque groupe donne une ligne : position moyenne, gravité maximale (si la colonne
+    existe) et nombre de détections, ce qui évite de compter deux fois un nid-de-poule
+    dans `segment_priorities`."""
+    import pandas as pd
+
+    if radius_m < 0:
+        raise ValueError("radius_m doit être positif")
+    if len(defects) == 0:
+        return defects.assign(detections=pd.Series(dtype=int)).reset_index(drop=True)
+    d = defects.sort_values(["type", "s"], kind="stable").reset_index(drop=True)
+    new_group = (d["type"] != d["type"].shift()) | (d["s"].diff() > radius_m)
+    d["groupe"] = new_group.cumsum()
+    agg = {"type": ("type", "first"), "s": ("s", "mean"), "detections": ("s", "size")}
+    if "gravite" in d:
+        agg["gravite"] = ("gravite", "max")
+    out = d.groupby("groupe").agg(**agg)
+    return out.sort_values("s", kind="stable").reset_index(drop=True)
