@@ -134,3 +134,37 @@ def merge_repeated_detections(defects, radius_m: float = 5.0):
         agg["gravite"] = ("gravite", "max")
     out = d.groupby("groupe").agg(**agg)
     return out.sort_values("s", kind="stable").reset_index(drop=True)
+
+
+def match_to_inventory(detected, inventory, tol_m: float = 5.0):
+    """Compare les défauts détectés à un relevé terrain (inventaire de référence).
+
+    Une détection est un vrai positif si un défaut du même `type` de l'inventaire se trouve
+    à moins de `tol_m` mètres (abscisse `s`) et n'a pas déjà été apparié. L'appariement est
+    glouton, des paires les plus proches aux plus éloignées, donc chaque défaut réel compte
+    une seule fois. Renvoie un tableau par type : vrais positifs, fausses alertes, défauts
+    manqués, précision, rappel et erreur de position moyenne (m) des paires trouvées.
+    """
+    import pandas as pd
+
+    if tol_m < 0:
+        raise ValueError("tol_m doit être positif")
+    rows = []
+    for t in sorted(set(detected["type"]) | set(inventory["type"])):
+        det = detected.loc[detected["type"] == t, "s"].to_numpy(dtype=float)
+        ref = inventory.loc[inventory["type"] == t, "s"].to_numpy(dtype=float)
+        pairs = sorted((abs(a - b), i, j) for i, a in enumerate(det) for j, b in enumerate(ref) if abs(a - b) <= tol_m)
+        used_d, used_r, errs = set(), set(), []
+        for dist, i, j in pairs:
+            if i not in used_d and j not in used_r:
+                used_d.add(i)
+                used_r.add(j)
+                errs.append(dist)
+        tp = len(errs)
+        rows.append({"type": t, "vrais_positifs": tp, "fausses_alertes": len(det) - tp,
+                     "manques": len(ref) - tp,
+                     "precision": tp / len(det) if len(det) else float("nan"),
+                     "rappel": tp / len(ref) if len(ref) else float("nan"),
+                     "erreur_position_m": float(np.mean(errs)) if errs else float("nan")})
+    return pd.DataFrame(rows, columns=["type", "vrais_positifs", "fausses_alertes", "manques", "precision",
+                                       "rappel", "erreur_position_m"])
