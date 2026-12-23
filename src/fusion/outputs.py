@@ -168,3 +168,46 @@ def match_to_inventory(detected, inventory, tol_m: float = 5.0):
                      "erreur_position_m": float(np.mean(errs)) if errs else float("nan")})
     return pd.DataFrame(rows, columns=["type", "vrais_positifs", "fausses_alertes", "manques", "precision",
                                        "rappel", "erreur_position_m"])
+
+
+def survey_changes(old, new, tol_m: float = 5.0):
+    """Compare deux relevés successifs de la même route pour suivre l'évolution des défauts.
+
+    Les défauts des deux relevés sont appariés par `type` et par position (abscisse `s`, à moins
+    de `tol_m` mètres), des paires les plus proches aux plus éloignées, comme dans
+    `match_to_inventory`. Chaque défaut reçoit un statut :
+    - « nouveau » : présent dans `new` seulement ;
+    - « disparu » : présent dans `old` seulement (réparé, ou manqué au second passage) ;
+    - « aggravé » / « amélioré » / « stable » : présent dans les deux, selon la colonne `gravite`
+      si elle existe (sinon « stable »).
+    Renvoie un tableau trié par position : type, s_avant, s_apres, gravite_avant, gravite_apres, statut.
+    """
+    import pandas as pd
+
+    if tol_m < 0:
+        raise ValueError("tol_m doit être positif")
+    has_g = "gravite" in old and "gravite" in new
+    rows = []
+    for t in sorted(set(old["type"]) | set(new["type"])):
+        o = old[old["type"] == t].reset_index(drop=True)
+        n = new[new["type"] == t].reset_index(drop=True)
+        pairs = sorted((abs(a - b), i, j) for i, a in enumerate(o["s"]) for j, b in enumerate(n["s"])
+                       if abs(a - b) <= tol_m)
+        used_o, used_n = set(), set()
+        for _, i, j in pairs:
+            if i in used_o or j in used_n:
+                continue
+            used_o.add(i)
+            used_n.add(j)
+            ga = o.at[i, "gravite"] if has_g else np.nan
+            gb = n.at[j, "gravite"] if has_g else np.nan
+            statut = "stable" if not has_g or ga == gb else ("aggravé" if gb > ga else "amélioré")
+            rows.append((t, o.at[i, "s"], n.at[j, "s"], ga, gb, statut))
+        for i in set(range(len(o))) - used_o:
+            rows.append((t, o.at[i, "s"], np.nan, o.at[i, "gravite"] if has_g else np.nan, np.nan, "disparu"))
+        for j in set(range(len(n))) - used_n:
+            rows.append((t, np.nan, n.at[j, "s"], np.nan, n.at[j, "gravite"] if has_g else np.nan, "nouveau"))
+    cols = ["type", "s_avant", "s_apres", "gravite_avant", "gravite_apres", "statut"]
+    out = pd.DataFrame(rows, columns=cols)
+    pos = out["s_apres"].fillna(out["s_avant"])
+    return out.assign(_pos=pos).sort_values(["_pos", "type"], kind="stable").drop(columns="_pos").reset_index(drop=True)

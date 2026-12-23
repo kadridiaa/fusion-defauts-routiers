@@ -102,7 +102,7 @@ src/fusion/
   vibration.py  Détection d'événements, descripteurs, CNN 1D (PyTorch)
   fusion.py     Objets image, appariement hongrois, modèle de fusion, évaluation
   study.py      Étude complète et comparaison des classifieurs vibratoires
-  outputs.py    Carte Folium, export GeoJSON, figures, regroupement des détections répétées d'un même défaut, comparaison à un relevé terrain (précision, rappel, erreur de position par type)
+  outputs.py    Carte Folium, export GeoJSON, figures, regroupement des détections répétées d'un même défaut, comparaison à un relevé terrain (précision, rappel, erreur de position par type), suivi entre deux relevés (défauts nouveaux, disparus, aggravés)
 tests/          Map-matching, détection, appariement, gain de la fusion
 ```
 
