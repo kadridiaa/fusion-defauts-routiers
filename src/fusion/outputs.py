@@ -211,3 +211,42 @@ def survey_changes(old, new, tol_m: float = 5.0):
     out = pd.DataFrame(rows, columns=cols)
     pos = out["s_apres"].fillna(out["s_avant"])
     return out.assign(_pos=pos).sort_values(["_pos", "type"], kind="stable").drop(columns="_pos").reset_index(drop=True)
+
+
+def recall_by_speed(detected, inventory, bins=(0, 30, 50, 70, 90, 130), tol_m: float = 5.0):
+    """Rappel par tranche de vitesse du véhicule au passage sur chaque défaut réel.
+
+    `inventory` doit contenir `s`, `type` et `vitesse_kmh` (vitesse au passage). Les détections
+    sont appariées aux défauts réels comme dans `match_to_inventory` (même type, à moins de
+    `tol_m` m, paires les plus proches d'abord). On compte ensuite, par tranche de vitesse
+    [b_i, b_i+1[, les défauts réels trouvés et manqués : une baisse du rappel aux vitesses élevées
+    signale que la fenêtre vibratoire ou la cadence des images ne suffit plus.
+    Les vitesses hors des bornes sont ignorées.
+    """
+    import pandas as pd
+
+    if tol_m < 0:
+        raise ValueError("tol_m doit être positif")
+    if len(bins) < 2 or any(b2 <= b1 for b1, b2 in zip(bins, bins[1:])):
+        raise ValueError("bins doit être strictement croissant (au moins deux bornes)")
+    found = np.zeros(len(inventory), dtype=bool)
+    ref_all = inventory.reset_index(drop=True)
+    for t in set(ref_all["type"]):
+        det = detected.loc[detected["type"] == t, "s"].to_numpy(dtype=float)
+        idx = np.flatnonzero(ref_all["type"].to_numpy() == t)
+        ref = ref_all.loc[idx, "s"].to_numpy(dtype=float)
+        pairs = sorted((abs(a - b), i, j) for i, a in enumerate(det) for j, b in enumerate(ref) if abs(a - b) <= tol_m)
+        used_d, used_r = set(), set()
+        for _, i, j in pairs:
+            if i not in used_d and j not in used_r:
+                used_d.add(i)
+                used_r.add(j)
+                found[idx[j]] = True
+    band = pd.cut(ref_all["vitesse_kmh"], bins=list(bins), right=False)
+    rows = []
+    for iv in band.cat.categories:
+        m = (band == iv).to_numpy()
+        n, k = int(m.sum()), int(found[m].sum())
+        rows.append({"tranche_kmh": f"{iv.left:g}-{iv.right:g}", "defauts": n, "trouves": k, "manques": n - k,
+                     "rappel": k / n if n else float("nan")})
+    return pd.DataFrame(rows, columns=["tranche_kmh", "defauts", "trouves", "manques", "rappel"])
