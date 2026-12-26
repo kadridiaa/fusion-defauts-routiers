@@ -136,6 +136,19 @@ def merge_repeated_detections(defects, radius_m: float = 5.0):
     return out.sort_values("s", kind="stable").reset_index(drop=True)
 
 
+def _greedy_pairs(det, ref, tol_m: float) -> list[tuple[int, int]]:
+    """Paires (i détection, j référence) à moins de `tol_m` m, des plus proches aux plus éloignées,
+    chaque point servant au plus une fois."""
+    pairs = sorted((abs(a - b), i, j) for i, a in enumerate(det) for j, b in enumerate(ref) if abs(a - b) <= tol_m)
+    used_d, used_r, out = set(), set(), []
+    for _, i, j in pairs:
+        if i not in used_d and j not in used_r:
+            used_d.add(i)
+            used_r.add(j)
+            out.append((i, j))
+    return out
+
+
 def match_to_inventory(detected, inventory, tol_m: float = 5.0):
     """Compare les défauts détectés à un relevé terrain (inventaire de référence).
 
@@ -153,13 +166,7 @@ def match_to_inventory(detected, inventory, tol_m: float = 5.0):
     for t in sorted(set(detected["type"]) | set(inventory["type"])):
         det = detected.loc[detected["type"] == t, "s"].to_numpy(dtype=float)
         ref = inventory.loc[inventory["type"] == t, "s"].to_numpy(dtype=float)
-        pairs = sorted((abs(a - b), i, j) for i, a in enumerate(det) for j, b in enumerate(ref) if abs(a - b) <= tol_m)
-        used_d, used_r, errs = set(), set(), []
-        for dist, i, j in pairs:
-            if i not in used_d and j not in used_r:
-                used_d.add(i)
-                used_r.add(j)
-                errs.append(dist)
+        errs = [abs(det[i] - ref[j]) for i, j in _greedy_pairs(det, ref, tol_m)]
         tp = len(errs)
         rows.append({"type": t, "vrais_positifs": tp, "fausses_alertes": len(det) - tp,
                      "manques": len(ref) - tp,
@@ -250,3 +257,34 @@ def recall_by_speed(detected, inventory, bins=(0, 30, 50, 70, 90, 130), tol_m: f
         rows.append({"tranche_kmh": f"{iv.left:g}-{iv.right:g}", "defauts": n, "trouves": k, "manques": n - k,
                      "rappel": k / n if n else float("nan")})
     return pd.DataFrame(rows, columns=["tranche_kmh", "defauts", "trouves", "manques", "rappel"])
+
+
+def position_bias(detected, inventory, tol_m: float = 5.0) -> dict:
+    """Décalage systématique des détections par rapport au relevé terrain.
+
+    `match_to_inventory` donne une erreur de position moyenne en valeur absolue ; ici on garde
+    le signe (détection - référence, en mètres d'abscisse) pour voir si les défauts sont
+    toujours placés trop loin ou trop tôt, ce qui trahit un retard entre capteur et GPS.
+    Si `detected` a une colonne `vitesse_kmh`, le retard estimé (s) est la médiane de
+    décalage / vitesse sur les paires roulant à plus de 5 km/h. Corriger les positions de
+    `-biais_median_m` (ou décaler l'horloge du capteur du retard) recentre les détections.
+    """
+    if tol_m < 0:
+        raise ValueError("tol_m doit être positif")
+    signed, delays = [], []
+    for t in sorted(set(detected["type"]) & set(inventory["type"])):
+        d = detected[detected["type"] == t]
+        det = d["s"].to_numpy(dtype=float)
+        ref = inventory.loc[inventory["type"] == t, "s"].to_numpy(dtype=float)
+        for i, j in _greedy_pairs(det, ref, tol_m):
+            e = det[i] - ref[j]
+            signed.append(e)
+            if "vitesse_kmh" in d and d["vitesse_kmh"].iloc[i] > 5:
+                delays.append(e / (d["vitesse_kmh"].iloc[i] / 3.6))
+    if not signed:
+        nan = float("nan")
+        return {"paires": 0, "biais_median_m": nan, "biais_moyen_m": nan, "erreur_abs_p90_m": nan, "retard_estime_s": nan}
+    e = np.asarray(signed)
+    return {"paires": len(e), "biais_median_m": float(np.median(e)), "biais_moyen_m": float(e.mean()),
+            "erreur_abs_p90_m": float(np.percentile(np.abs(e), 90)),
+            "retard_estime_s": float(np.median(delays)) if delays else float("nan")}
